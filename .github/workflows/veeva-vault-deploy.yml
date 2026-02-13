@@ -1,0 +1,65 @@
+name: 'Veeva Vault Deploy'
+description: 'Deploy configurations to Veeva Vault CRM'
+
+inputs:
+  vault-url:
+    description: 'Veeva Vault URL'
+    required: true
+  username:
+    description: 'Veeva username'
+    required: true
+  password:
+    description: 'Veeva password'
+    required: true
+  environment:
+    description: 'Target environment'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup deployment tools
+      shell: bash
+      run: |
+        npm install -g @veeva/vault-cli
+        
+    - name: Authenticate with Veeva
+      shell: bash
+      run: |
+        vault auth login \
+          --vault-url ${{ inputs.vault-url }} \
+          --username ${{ inputs.username }} \
+          --password ${{ inputs.password }}
+          
+    - name: Deploy object configurations
+      shell: bash
+      run: |
+        vault deploy objects \
+          --source-dir ./veeva-config/objects \
+          --environment ${{ inputs.environment }}
+          
+    - name: Deploy workflows
+      shell: bash
+      run: |
+        vault deploy workflows \
+          --source-dir ./veeva-config/workflows \
+          --environment ${{ inputs.environment }}
+          
+    - name: Deploy page layouts
+      shell: bash
+      run: |
+        vault deploy layouts \
+          --source-dir ./veeva-config/layouts \
+          --environment ${{ inputs.environment }}
+          
+    - name: Deploy permissions
+      shell: bash
+      run: |
+        vault deploy permissions \
+          --source-dir ./veeva-config/permissions \
+          --environment ${{ inputs.environment }}
+          
+    - name: Run post-deployment validation
+      shell: bash
+      run: |
+        npm run validate:deployment --env=${{ inputs.environment }}
