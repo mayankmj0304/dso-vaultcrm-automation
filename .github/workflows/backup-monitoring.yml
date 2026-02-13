@@ -1,0 +1,35 @@
+name: Veeva Environment Backup
+
+on:
+  schedule:
+    - cron: '0 1 * * 0' # Weekly on Sunday at 1 AM
+  workflow_dispatch:
+
+jobs:
+  backup-configurations:
+    name: Backup Veeva Configurations
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        environment: [sandbox, validation, production]
+        
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Backup ${{ matrix.environment }} configuration
+        run: |
+          npm run backup:configuration -- --env=${{ matrix.environment }}
+        env:
+          VEEVA_VAULT_URL: ${{ secrets[format('VEEVA_{0}_URL', upper(matrix.environment))] }}
+          VEEVA_USERNAME: ${{ secrets[format('VEEVA_{0}_USERNAME', upper(matrix.environment))] }}
+          VEEVA_PASSWORD: ${{ secrets[format('VEEVA_{0}_PASSWORD', upper(matrix.environment))] }}
+          
+      - name: Upload to secure storage
+        uses: azure/storage-upload@v1
+        with:
+          connection-string: ${{ secrets.AZURE_STORAGE_CONNECTION }}
+          container-name: veeva-backups
+          blob-name: ${{ matrix.environment }}/backup-${{ github.run_number }}.zip
+          source-path: ./backup/
