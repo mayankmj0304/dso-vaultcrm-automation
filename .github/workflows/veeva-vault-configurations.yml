@@ -1,0 +1,36 @@
+name: Validate Veeva Configurations
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # Daily at 2 AM
+  workflow_dispatch:
+
+jobs:
+  validate-environments:
+    name: Validate All Environments
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [sandbox, validation, production]
+        
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Validate ${{ matrix.environment }}
+        run: |
+          npm run validate:environment -- --env=${{ matrix.environment }}
+        env:
+          VEEVA_VAULT_URL: ${{ secrets[format('VEEVA_{0}_URL', upper(matrix.environment))] }}
+          VEEVA_USERNAME: ${{ secrets[format('VEEVA_{0}_USERNAME', upper(matrix.environment))] }}
+          VEEVA_PASSWORD: ${{ secrets[format('VEEVA_{0}_PASSWORD', upper(matrix.environment))] }}
+          
+      - name: Generate compliance report
+        run: |
+          npm run compliance:report -- --env=${{ matrix.environment }}
+          
+      - name: Upload reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report-${{ matrix.environment }}
+          path: reports/
